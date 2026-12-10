@@ -1,0 +1,73 @@
+---
+- name: Golden State Provisioning and Repair - Routers
+  hosts: routers
+  gather_facts: no
+  vars_files:
+    - desired_state.yaml
+
+  tasks:
+    - name: Hostname must match golden state
+      cisco.ios.ios_config:
+        lines:
+          - "hostname {{ inventory_hostname }}-{{ npm_xyz }}"
+      notify: Save Running Config
+
+    - name: Syslog server (short form)
+      cisco.ios.ios_config:
+        lines:
+          - "logging host {{ syslog_server }}"
+      notify: Save Running Config
+
+    - name: Critical loopback IP and description
+      cisco.ios.ios_config:
+        parents: "interface {{ router_policy.loopback.name }}"
+        lines:
+          - "description {{ router_policy.loopback.description }}"
+          - "ip address {{ router_policy.loopback.ip }} {{ router_policy.loopback.mask }}"
+      notify: Save Running Config
+
+    - name: Interface must be enabled
+      cisco.ios.ios_interfaces:
+        config:
+          - name: "{{ router_policy.loopback.name }}"
+            enabled: true
+        state: merged
+      notify: Save Running Config
+
+  handlers:
+    - name: Save Running Config
+      cisco.ios.ios_command:
+        commands:
+          - write memory
+
+- name: Golden State Provisioning and Repair - Switches
+  hosts: switches
+  gather_facts: no
+  vars_files:
+    - desired_state.yaml
+
+  tasks:
+    - name: Hostname must match golden state
+      cisco.ios.ios_config:
+        lines:
+          - "hostname {{ inventory_hostname }}-{{ npm_xyz }}"
+      notify: Save Running Config
+
+    - name: Syslog server (short form)
+      cisco.ios.ios_config:
+        lines:
+          - "logging host {{ syslog_server }}"
+      notify: Save Running Config
+
+    - name: Critical VLAN must exist
+      cisco.ios.ios_config:
+        parents: "vlan {{ switch_policy.critical_vlan.id }}"
+        lines:
+          - "name {{ switch_policy.critical_vlan.name }}"
+      notify: Save Running Config
+
+  handlers:
+    - name: Save Running Config
+      cisco.ios.ios_command:
+        commands:
+          - write memory
